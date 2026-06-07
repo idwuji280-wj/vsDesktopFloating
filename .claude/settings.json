@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(npx tsc *)",
+      "Bash(set ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/)",
+      "Bash(taskkill //F //IM node.exe)",
+      "Bash(rm -rf \"e:/vs code/node_modules/.electron-\"* \"e:/vs code/node_modules/electron\")",
+      "Bash(ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ npm install electron --save-dev)",
+      "Bash(node -c packages/overlay/src/main.js)",
+      "Bash(node -c packages/overlay/src/preload.js)",
+      "Bash(node -c packages/overlay/src/renderer/app.js)",
+      "Bash(node -c packages/overlay/src/renderer/effects.js)"
+    ]
+  }
+}

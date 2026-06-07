@@ -1,0 +1,479 @@
+/* ============================================================
+   Claude Notify — Cyber Neon 样式
+   ============================================================ */
+
+:root {
+  --neon-blue: #00c8ff;
+  --neon-purple: #7b2fff;
+  --neon-blue-dim: rgba(0, 200, 255, 0.4);
+  --neon-purple-dim: rgba(123, 47, 255, 0.4);
+  --danger: #ff4444;
+  --danger-dim: rgba(255, 68, 68, 0.4);
+  --success: #00ff88;
+  --success-dim: rgba(0, 255, 136, 0.4);
+  --bg-deep: rgba(8, 12, 24, 0.92);
+  --bg-glass: rgba(8, 12, 24, 0.85);
+  --border-dim: rgba(0, 200, 255, 0.3);
+  --text-primary: #e0e8f0;
+  --text-secondary: #8899aa;
+  --font-stack: 'JetBrains Mono', 'Cascadia Code', 'Consolas', 'Microsoft YaHei', 'PingFang SC', monospace;
+  --radius: 16px;
+}
+
+/* ---- Reset ---- */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--font-stack);
+  font-size: 14px;
+  color: var(--text-primary);
+  -webkit-app-region: drag;  /* 允许拖拽窗口 */
+  user-select: none;
+}
+
+/* ---- 隐藏类 ---- */
+.hidden {
+  display: none !important;
+}
+
+/* ============================================================
+   胶囊收起态 (80×32)
+   ============================================================ */
+
+.capsule {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-glass);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  z-index: 2;
+}
+
+.capsule:hover {
+  border-color: var(--neon-blue);
+  box-shadow: 0 0 12px rgba(0, 200, 255, 0.5), inset 0 0 8px rgba(0, 200, 255, 0.1);
+}
+
+.capsule-inner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+}
+
+/* 状态圆点 */
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot.normal {
+  background: var(--neon-blue);
+  box-shadow: 0 0 6px var(--neon-blue), 0 0 12px var(--neon-blue);
+  animation: breathe-dot 2s ease-in-out infinite;
+}
+
+.status-dot.danger {
+  background: var(--danger);
+  box-shadow: 0 0 6px var(--danger), 0 0 12px rgba(255, 68, 68, 0.6);
+  animation: breathe-dot 1s ease-in-out infinite;
+}
+
+.status-dot.success {
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success), 0 0 12px rgba(0, 255, 136, 0.6);
+  animation: breathe-dot 2s ease-in-out infinite;
+}
+
+/* 胶囊标签 */
+.capsule-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  max-width: 56px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 胶囊关闭按钮（hover 时显示） */
+.capsule-close {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 16px;
+  height: 16px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 10px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.capsule:hover .capsule-close {
+  opacity: 1;
+}
+
+.capsule-close:hover {
+  color: var(--danger);
+  background: rgba(255, 68, 68, 0.15);
+}
+
+/* ============================================================
+   卡片展开态 (360 × 自适应)
+   ============================================================ */
+
+.card {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-glass);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  z-index: 3;
+  overflow: hidden;
+  animation: card-enter 0.2s ease-out;
+}
+
+.card:hover {
+  border-color: var(--neon-blue);
+  box-shadow:
+    0 0 20px rgba(0, 200, 255, 0.3),
+    0 0 40px rgba(123, 47, 255, 0.15),
+    inset 0 0 12px rgba(0, 200, 255, 0.05);
+}
+
+/* 头部状态条 */
+.card-header {
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.card-session {
+  font-size: 12px;
+  color: var(--text-secondary);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-close {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-app-region: no-drag;
+  opacity: 0;
+  transition: opacity 0.2s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.card:hover .card-close {
+  opacity: 1;
+}
+
+.card-close:hover {
+  color: var(--danger);
+  background: rgba(255, 68, 68, 0.15);
+}
+
+/* 主文字区 */
+.card-text {
+  flex: 1;
+  padding: 16px 14px 12px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+/* 按钮区 */
+.card-buttons {
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 14px;
+  justify-content: center;
+  -webkit-app-region: no-drag;
+}
+
+/* 幽灵按钮 */
+.btn-ghost {
+  flex: 1;
+  padding: 8px 0;
+  font-family: var(--font-stack);
+  font-size: 13px;
+  color: var(--neon-blue);
+  background: transparent;
+  border: 1px solid var(--neon-blue-dim);
+  border-radius: 8px;
+  cursor: pointer;
+  -webkit-app-region: no-drag; /* 按钮不可拖拽，保持可点击 */
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    color 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-ghost:hover {
+  background: rgba(0, 200, 255, 0.12);
+  border-color: var(--neon-blue);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(0, 200, 255, 0.5);
+}
+
+.btn-ghost:active {
+  transform: scale(0.96);
+  transition: transform 0.1s ease;
+}
+
+/* 水波纹 */
+.btn-ghost .ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(0, 200, 255, 0.4);
+  transform: scale(0);
+  animation: ripple 0.6s ease-out;
+  pointer-events: none;
+}
+
+/* 详情展开区 */
+.card-detail {
+  padding: 0 14px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  animation: detail-expand 0.25s ease-out;
+}
+
+.detail-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.detail-label {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  min-width: 36px;
+}
+
+.detail-value {
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+/* 底部状态指示 */
+.card-footer {
+  padding: 6px 14px 10px;
+  text-align: center;
+}
+
+.card-status-text {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* ============================================================
+   扫描线覆盖层
+   ============================================================ */
+
+.scanline {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.scanline::after {
+  content: '';
+  position: absolute;
+  top: -100%;
+  left: -100%;
+  width: 300%;
+  height: 10px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 200, 255, 0.06) 45%,
+    rgba(0, 200, 255, 0.15) 50%,
+    rgba(0, 200, 255, 0.06) 55%,
+    transparent 100%
+  );
+  animation: scanline-sweep 3s linear infinite;
+}
+
+/* hover 时扫描线加速 */
+.capsule:hover ~ .scanline::after,
+.card:hover ~ .scanline::after,
+.card .scanline::after {
+  animation-duration: 1s;
+}
+
+/* ============================================================
+   脉冲光环
+   ============================================================ */
+
+.pulse-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--radius) + 4px);
+  pointer-events: none;
+  z-index: 1;
+  border: 2px solid transparent;
+  animation: pulse-ring 2s ease-in-out infinite;
+}
+
+/* ============================================================
+   动画关键帧
+   ============================================================ */
+
+/* 状态圆点呼吸 */
+@keyframes breathe-dot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.3);
+  }
+}
+
+/* 卡片入场 */
+@keyframes card-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 扫描线 */
+@keyframes scanline-sweep {
+  0% {
+    transform: translateY(-100%) rotate(-30deg);
+  }
+  100% {
+    transform: translateY(300%) rotate(-30deg);
+  }
+}
+
+/* 脉冲光环 */
+@keyframes pulse-ring {
+  0%, 100% {
+    border-color: rgba(0, 200, 255, 0.15);
+    box-shadow: 0 0 6px rgba(0, 200, 255, 0.1);
+  }
+  50% {
+    border-color: rgba(123, 47, 255, 0.35);
+    box-shadow: 0 0 16px rgba(123, 47, 255, 0.25);
+  }
+}
+
+/* 水波纹 */
+@keyframes ripple {
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+/* 详情展开 */
+@keyframes detail-expand {
+  from {
+    opacity: 0;
+    max-height: 0;
+  }
+  to {
+    opacity: 1;
+    max-height: 120px;
+  }
+}
+
+/* 入场滑入（由 app.js 动态添加） */
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* 淡出 */
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* 危险状态呼吸加速 */
+.capsule.danger {
+  border-color: var(--danger-dim);
+}
+
+.capsule.danger:hover {
+  border-color: var(--danger);
+  box-shadow: 0 0 14px rgba(255, 68, 68, 0.5);
+}
+
+.capsule.success {
+  border-color: var(--success-dim);
+}
+
+.capsule.success:hover {
+  border-color: var(--success);
+  box-shadow: 0 0 14px rgba(0, 255, 136, 0.5);
+}
+
+/* ---- 过渡 ---- */
+.capsule, .card {
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}

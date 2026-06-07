@@ -1,0 +1,19 @@
+{
+  "name": "@claude-notify/overlay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Code 桌面悬浮通知窗 — Electron 渲染层",
+  "main": "src/main.js",
+  "scripts": {
+    "dev": "electron .",
+    "build": "electron-builder",
+    "typecheck": "echo 'no ts yet'"
+  },
+  "dependencies": {
+    "@claude-notify/shared": "*"
+  },
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^24.13.3"
+  }
+}

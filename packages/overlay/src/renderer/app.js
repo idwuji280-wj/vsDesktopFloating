@@ -1,0 +1,366 @@
+/**
+ * Claude Notify — 渲染进程主逻辑
+ *
+ * 职责：
+ * - WebSocket 客户端（连接、认证、心跳、重连）
+ * - 状态管理（胶囊←→卡片切换）
+ * - 接收 PromptMessage 并更新 UI
+ * - 用户交互 → 发送 ActionMessage 回扩展
+ */
+
+// ---- 从 URL 参数读取连接信息 ----
+const urlParams = new URLSearchParams(window.location.search);
+const WS_PORT = urlParams.get('port');
+const WS_TOKEN = urlParams.get('token');
+
+if (!WS_PORT || !WS_TOKEN) {
+  document.body.innerHTML = '<div style="color:red;padding:20px;">Missing --port or --token</div>';
+  throw new Error('Missing --port or --token');
+}
+
+// ---- 常量 ----
+const WS_URL = `ws://127.0.0.1:${WS_PORT}`;
+const HEARTBEAT_INTERVAL = 5000;
+const RECONNECT_DELAY = 2000;
+const COLLAPSE_DELAY = 800; // 鼠标移出后延迟收回
+
+// ---- 全局状态 ----
+let ws = null;
+let heartbeatTimer = null;
+let collapseTimer = null;
+let currentPrompt = null;   // 当前显示的 PromptMessage
+let isExpanded = false;     // 是否处于卡片展开态
+let isDetailOpen = false;   // 详情是否展开
+let reconnectAttempts = 0;
+const MAX_RECONNECTS = 10;
+
+// ---- DOM 引用 ----
+const capsule = document.getElementById('capsule');
+const card = document.getElementById('card');
+const capsuleLabel = document.getElementById('capsule-label');
+const cardSession = document.getElementById('card-session');
+const cardText = document.getElementById('card-text');
+const cardButtons = document.getElementById('card-buttons');
+const cardDetail = document.getElementById('card-detail');
+const detailOriginal = document.getElementById('detail-original');
+const detailSession = document.getElementById('detail-session');
+const detailTime = document.getElementById('detail-time');
+const capsuleClose = document.getElementById('capsule-close');
+const cardClose = document.getElementById('card-close');
+
+// ---- 初始化 ----
+function init() {
+  connectWs();
+  bindEvents();
+  // 初始状态：隐藏卡片，显示胶囊（等待第一条消息）
+  card.classList.add('hidden');
+  capsule.style.display = 'flex';
+}
+
+// ---- WebSocket ----
+function connectWs() {
+  try {
+    ws = new WebSocket(WS_URL);
+
+    ws.onopen = () => {
+      console.log('[Overlay] WebSocket connected');
+      // 发送认证
+      ws.send(JSON.stringify({ type: 'auth', token: WS_TOKEN }));
+      reconnectAttempts = 0;
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        handleMessage(msg);
+      } catch (err) {
+        console.error('[Overlay] Invalid message:', err);
+      }
+    };
+
+    ws.onclose = () => {
+      console.log('[Overlay] WebSocket disconnected');
+      stopHeartbeat();
+      // 重连
+      if (reconnectAttempts < MAX_RECONNECTS) {
+        reconnectAttempts++;
+        setTimeout(connectWs, RECONNECT_DELAY);
+      } else {
+        showDisconnected();
+      }
+    };
+
+    ws.onerror = (err) => {
+      console.error('[Overlay] WebSocket error:', err);
+    };
+  } catch (err) {
+    console.error('[Overlay] Failed to connect:', err);
+    if (reconnectAttempts < MAX_RECONNECTS) {
+      reconnectAttempts++;
+      setTimeout(connectWs, RECONNECT_DELAY);
+    }
+  }
+}
+
+function startHeartbeat() {
+  stopHeartbeat();
+  heartbeatTimer = setInterval(() => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'heartbeat' }));
+    }
+  }, HEARTBEAT_INTERVAL);
+}
+
+function stopHeartbeat() {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+}
+
+// ---- 消息处理 ----
+function handleMessage(msg) {
+  switch (msg.type) {
+    case 'auth_ok':
+      console.log('[Overlay] Authenticated');
+      startHeartbeat();
+      break;
+
+    case 'heartbeat_ack':
+      // 心跳正常
+      break;
+
+    case 'prompt':
+      handlePrompt(msg);
+      break;
+
+    case 'close':
+      // 扩展要求关闭
+      window.claudeNotify.closeWindow();
+      break;
+
+    default:
+      console.log('[Overlay] Unknown message type:', msg.type);
+  }
+}
+
+function handlePrompt(msg) {
+  currentPrompt = msg;
+
+  // 更新胶囊
+  capsuleLabel.textContent = getUrgencyLabel(msg.urgency);
+  setUrgencyClass(msg.urgency);
+
+  // 更新卡片
+  cardSession.textContent = msg.sessionLabel;
+  cardText.textContent = msg.text;
+
+  // 渲染按钮
+  renderButtons(msg.buttons);
+
+  // 详情数据
+  detailOriginal.textContent = msg.originalText;
+  detailSession.textContent = msg.sessionLabel;
+  detailTime.textContent = new Date().toLocaleTimeString('zh-CN');
+
+  // 收起详情
+  cardDetail.classList.add('hidden');
+  isDetailOpen = false;
+
+  // 播放提示音
+  playNotificationSound();
+
+  // 执行入场动画（胶囊从右侧滑入）
+  capsule.style.animation = 'slide-in-right 0.3s cubic-bezier(0.16, 1, 0.3, 1)';
+  capsule.addEventListener('animationend', () => {
+    capsule.style.animation = '';
+  }, { once: true });
+
+  // 确保胶囊可见，卡片隐藏
+  card.classList.add('hidden');
+  capsule.style.display = 'flex';
+  isExpanded = false;
+}
+
+function renderButtons(buttons) {
+  cardButtons.innerHTML = '';
+  buttons.forEach((label, index) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-ghost';
+    btn.textContent = label;
+    btn.dataset.index = index;
+    btn.addEventListener('click', (e) => {
+      createRipple(e, btn);
+      sendAction(label);
+    });
+    cardButtons.appendChild(btn);
+  });
+}
+
+function showDisconnected() {
+  capsuleLabel.textContent = '已断开';
+  cardText.textContent = '与 VS Code 的连接已断开';
+  cardButtons.innerHTML = '';
+  const btn = document.createElement('button');
+  btn.className = 'btn-ghost';
+  btn.textContent = '关闭';
+  btn.addEventListener('click', () => {
+    window.claudeNotify.closeWindow();
+  });
+  cardButtons.appendChild(btn);
+}
+
+// ---- 用户操作 ----
+function sendAction(buttonLabel) {
+  if (!currentPrompt) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+  ws.send(JSON.stringify({
+    type: 'action',
+    id: currentPrompt.id,
+    button: buttonLabel,
+  }));
+
+  // 操作完成 → 淡出
+  collapseAndHide();
+}
+
+function collapseAndHide() {
+  if (isExpanded) {
+    window.claudeNotify.collapseCapsule();
+    isExpanded = false;
+  }
+  // 淡出胶囊
+  capsule.style.animation = 'fade-out 0.2s ease-out forwards';
+  capsule.addEventListener('animationend', () => {
+    capsule.style.animation = '';
+    capsule.style.display = 'none';
+  }, { once: true });
+  card.classList.add('hidden');
+  currentPrompt = null;
+}
+
+// ---- 交互事件 ----
+function bindEvents() {
+  // 胶囊 hover → 展开卡片
+  capsule.addEventListener('mouseenter', () => {
+    if (isExpanded) return;
+    if (collapseTimer) {
+      clearTimeout(collapseTimer);
+      collapseTimer = null;
+    }
+    expandCard();
+  });
+
+  // 卡片移出 → 延迟收回
+  card.addEventListener('mouseleave', () => {
+    if (!isExpanded) return;
+    scheduleCollapse();
+  });
+
+  // 卡片移入 → 取消收回
+  card.addEventListener('mouseenter', () => {
+    if (collapseTimer) {
+      clearTimeout(collapseTimer);
+      collapseTimer = null;
+    }
+  });
+
+  // 胶囊关闭按钮
+  capsuleClose.addEventListener('click', (e) => {
+    e.stopPropagation();
+    collapseAndHide();
+  });
+
+  // 卡片关闭按钮
+  cardClose.addEventListener('click', (e) => {
+    e.stopPropagation();
+    collapseAndHide();
+  });
+
+  // 详情按钮特殊处理：展开详情而非发送 action
+  cardButtons.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-ghost');
+    if (!btn) return;
+    const label = btn.textContent;
+    if (label === '详情' || label === '查看参数' || label === '查看差异' ||
+        label === '查看文件' || label === '查看命令' || label === '查看变更' ||
+        label === '查看错误') {
+      e.stopPropagation();
+      createRipple(e, btn);
+      toggleDetail();
+    }
+  });
+}
+
+function expandCard() {
+  if (isExpanded || !currentPrompt) return;
+
+  isExpanded = true;
+
+  // 计算需要的高度
+  const textHeight = Math.ceil(cardText.scrollHeight);
+  const btnHeight = 48;
+  const headerHeight = 36;
+  const footerHeight = 30;
+  let totalHeight = textHeight + btnHeight + headerHeight + footerHeight + 40;
+
+  if (isDetailOpen) {
+    totalHeight += 100;
+  }
+
+  // 通知主进程展开
+  window.claudeNotify.expandCard(totalHeight);
+
+  // 显示卡片
+  card.classList.remove('hidden');
+  capsule.style.opacity = '0';
+}
+
+function scheduleCollapse() {
+  collapseTimer = setTimeout(() => {
+    collapseCard();
+  }, COLLAPSE_DELAY);
+}
+
+function collapseCard() {
+  if (!isExpanded) return;
+
+  isExpanded = false;
+  window.claudeNotify.collapseCapsule();
+  card.classList.add('hidden');
+  capsule.style.opacity = '1';
+}
+
+function toggleDetail() {
+  isDetailOpen = !isDetailOpen;
+  if (isDetailOpen) {
+    cardDetail.classList.remove('hidden');
+  } else {
+    cardDetail.classList.add('hidden');
+  }
+
+  // 通知主进程调整窗口高度
+  if (isExpanded) {
+    const textHeight = Math.ceil(cardText.scrollHeight);
+    const btnHeight = 48;
+    const headerHeight = 36;
+    const footerHeight = 30;
+    const detailHeight = isDetailOpen ? 100 : 0;
+    const totalHeight = textHeight + btnHeight + headerHeight + footerHeight + detailHeight + 40;
+    window.claudeNotify.expandCard(totalHeight);
+  }
+}
+
+// ---- 工具函数 ----
+function getUrgencyLabel(urgency) {
+  const labels = {
+    normal: '等待确认',
+    danger: '危险操作',
+    success: '已完成',
+  };
+  return labels[urgency] || '等待中';
+}
+
+// ---- 启动 ----
+init();

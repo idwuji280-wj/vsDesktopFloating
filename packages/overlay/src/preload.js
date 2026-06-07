@@ -1,0 +1,21 @@
+/**
+ * Claude Notify — Preload Script
+ *
+ * 使用 contextBridge 向渲染进程暴露安全的 IPC 接口。
+ * 渲染进程无法直接访问 Node.js API。
+ */
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('claudeNotify', {
+  // ---- 窗口控制 ----
+
+  /** 展开为卡片态 */
+  expandCard: (height) => ipcRenderer.send('expand-card', height),
+
+  /** 收回收起态 */
+  collapseCapsule: () => ipcRenderer.send('collapse-capsule'),
+
+  /** 关闭窗口 */
+  closeWindow: () => ipcRenderer.send('close-window'),
+});

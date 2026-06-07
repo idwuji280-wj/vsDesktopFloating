@@ -1,0 +1,34 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "type": "npm",
+      "script": "build",
+      "path": "packages/extension",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$tsc"],
+      "label": "npm: build - packages/extension",
+      "detail": "tsc -p packages/extension/tsconfig.json"
+    },
+    {
+      "type": "npm",
+      "script": "watch",
+      "path": "packages/extension",
+      "group": "build",
+      "problemMatcher": ["$tsc-watch"],
+      "label": "npm: watch - packages/extension",
+      "detail": "tsc -watch -p packages/extension/tsconfig.json"
+    },
+    {
+      "type": "npm",
+      "script": "dev",
+      "path": "packages/overlay",
+      "group": "none",
+      "label": "npm: dev - packages/overlay",
+      "detail": "electron . (development mode)"
+    }
+  ]
+}

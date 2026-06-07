@@ -1,0 +1,24 @@
+{
+  "name": "claude-notify",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VS Code Claude Code 桌面悬浮通知窗",
+  "workspaces": {
+    "packages": [
+      "packages/shared",
+      "packages/extension",
+      "packages/overlay"
+    ],
+    "nohoist": [
+      "**/electron",
+      "**/electron/**",
+      "**/electron-builder",
+      "**/electron-builder/**"
+    ]
+  },
+  "scripts": {
+    "dev:overlay": "cd packages/overlay && npm run dev",
+    "build": "npm run build -w packages/shared && npm run build -w packages/extension",
+    "typecheck": "npm run typecheck -w packages/shared && npm run typecheck -w packages/extension"
+  }
+}

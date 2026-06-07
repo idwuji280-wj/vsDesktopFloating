@@ -1,0 +1,184 @@
+{
+  "_comment": "Claude Code 常见提示 → 中文翻译映射表。支持占位符: %file%, %command%, %tool%",
+  "entries": [
+    {
+      "id": "confirm_proceed",
+      "patterns": [
+        "Do you want to proceed?",
+        "Proceed (y/n)?",
+        "Proceed?",
+        "Would you like to continue?"
+      ],
+      "translated": "是否继续执行？",
+      "buttons": [
+        { "label": "允许", "input": "y" },
+        { "label": "拒绝", "input": "n" },
+        { "label": "详情", "input": "" }
+      ],
+      "urgency": "normal"
+    },
+    {
+      "id": "tool_approval",
+      "patterns": [
+        "Tool \"%tool%\" requires approval",
+        "Approve tool %tool%?",
+        "Allow tool execution: %tool%"
+      ],
+      "translated": "工具「%tool%」请求运行权限，是否授权？",
+      "buttons": [
+        { "label": "授权", "input": "y" },
+        { "label": "拒绝", "input": "n" },
+        { "label": "查看参数", "input": "" }
+      ],
+      "urgency": "normal"
+    },
+    {
+      "id": "file_modify",
+      "patterns": [
+        "I will modify %file%",
+        "I'm about to edit %file%",
+        "About to write to %file%",
+        "I'll update %file%"
+      ],
+      "translated": "将修改文件「%file%」，是否继续？",
+      "buttons": [
+        { "label": "确认", "input": "y" },
+        { "label": "取消", "input": "n" },
+        { "label": "查看差异", "input": "" }
+      ],
+      "urgency": "normal"
+    },
+    {
+      "id": "file_delete",
+      "patterns": [
+        "I will delete %file%",
+        "About to delete %file%",
+        "Delete %file%?",
+        "I'm going to remove %file%"
+      ],
+      "translated": "⚠ 将删除文件「%file%」，此操作不可撤销！",
+      "buttons": [
+        { "label": "确认删除", "input": "y" },
+        { "label": "取消", "input": "n" },
+        { "label": "查看文件", "input": "" }
+      ],
+      "urgency": "danger"
+    },
+    {
+      "id": "command_execute",
+      "patterns": [
+        "I will run: %command%",
+        "About to execute: %command%",
+        "Run command: %command%?",
+        "Execute: %command%"
+      ],
+      "translated": "将执行命令「%command%」，是否继续？",
+      "buttons": [
+        { "label": "执行", "input": "y" },
+        { "label": "拒绝", "input": "n" },
+        { "label": "详情", "input": "" }
+      ],
+      "urgency": "normal"
+    },
+    {
+      "id": "command_danger",
+      "patterns": [
+        "This command may be dangerous: %command%",
+        "Potentially dangerous command: %command%"
+      ],
+      "translated": "⚠ 危险命令「%command%」，确认执行？",
+      "buttons": [
+        { "label": "仍然执行", "input": "y" },
+        { "label": "取消", "input": "n" },
+        { "label": "查看命令", "input": "" }
+      ],
+      "urgency": "danger"
+    },
+    {
+      "id": "git_commit",
+      "patterns": [
+        "Commit changes to %file%?",
+        "Shall I commit these changes?"
+      ],
+      "translated": "是否提交 Git 变更？",
+      "buttons": [
+        { "label": "提交", "input": "y" },
+        { "label": "暂缓", "input": "n" },
+        { "label": "查看变更", "input": "" }
+      ],
+      "urgency": "normal"
+    },
+    {
+      "id": "completion_done",
+      "patterns": [
+        "Command finished successfully",
+        "Done!",
+        "Task completed",
+        "All done"
+      ],
+      "translated": "✅ 命令执行完成",
+      "buttons": [
+        { "label": "知道了", "input": "" },
+        { "label": "再运行一次", "input": "" }
+      ],
+      "urgency": "success"
+    },
+    {
+      "id": "completion_error",
+      "patterns": [
+        "Error:",
+        "Command failed",
+        "Something went wrong"
+      ],
+      "translated": "❌ 命令执行出错",
+      "buttons": [
+        { "label": "知道了", "input": "" },
+        { "label": "查看错误", "input": "" }
+      ],
+      "urgency": "danger"
+    },
+    {
+      "id": "permission_ask",
+      "patterns": [
+        "May I access",
+        "Can I read",
+        "Can I use",
+        "Permission needed"
+      ],
+      "translated": "Claude 请求权限，是否允许？",
+      "buttons": [
+        { "label": "允许", "input": "y" },
+        { "label": "拒绝", "input": "n" },
+        { "label": "详情", "input": "" }
+      ],
+      "urgency": "normal"
+    },
+    {
+      "id": "long_task",
+      "patterns": [
+        "This may take a while",
+        "This could take some time",
+        "Working on it"
+      ],
+      "translated": "⏳ 任务进行中，请稍候...",
+      "buttons": [
+        { "label": "知道了", "input": "" }
+      ],
+      "urgency": "normal"
+    },
+    {
+      "id": "need_more_info",
+      "patterns": [
+        "Could you clarify",
+        "Can you provide more",
+        "I need more information"
+      ],
+      "translated": "💬 Claude 需要更多信息",
+      "buttons": [
+        { "label": "回复", "input": "" },
+        { "label": "忽略", "input": "" }
+      ],
+      "urgency": "normal"
+    }
+  ]
+}
