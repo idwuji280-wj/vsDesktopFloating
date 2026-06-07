@@ -151,9 +151,11 @@ export const builtinPatterns: PatternRule[] = [
   {
     id: 'completion_error',
     regexps: [
-      /Error:/i,
+      /^error:\s/mi,
       /Command failed/i,
       /Something went wrong/i,
+      /Command exited with non-zero/i,
+      /exited with code [1-9]/i,
     ],
     translatedTemplate: '❌ 命令执行出错',
     buttons: [

@@ -18,4 +18,7 @@ contextBridge.exposeInMainWorld('claudeNotify', {
 
   /** 关闭窗口 */
   closeWindow: () => ipcRenderer.send('close-window'),
+
+  /** 移动窗口（拖拽横条） */
+  moveWindow: (dx, dy) => ipcRenderer.send('move-window', dx, dy),
 });

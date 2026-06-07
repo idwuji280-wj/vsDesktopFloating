@@ -35,7 +35,6 @@ html, body {
   font-family: var(--font-stack);
   font-size: 14px;
   color: var(--text-primary);
-  -webkit-app-region: drag;  /* 允许拖拽窗口 */
   user-select: none;
 }
 
@@ -59,9 +58,15 @@ html, body {
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid var(--border-dim);
   border-radius: var(--radius);
-  cursor: pointer;
+  cursor: grab;
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
   z-index: 2;
+  /* 允许拖拽窗口（Electron frameless window） */
+  -webkit-app-region: drag;
+}
+
+.capsule:active {
+  cursor: grabbing;
 }
 
 .capsule:hover {
@@ -74,6 +79,8 @@ html, body {
   align-items: center;
   gap: 6px;
   padding: 0 12px;
+  /* 内部元素不允许拖拽，保持可点击 */
+  -webkit-app-region: no-drag;
 }
 
 /* 状态圆点 */
@@ -142,6 +149,45 @@ html, body {
   background: rgba(255, 68, 68, 0.15);
 }
 
+/* ---- iOS 风格拖拽横条 ---- */
+.drag-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  width: 32px;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--text-secondary);
+  opacity: 0.3;
+  cursor: grab;
+  transition: opacity 0.2s ease, width 0.2s ease;
+  z-index: 5;
+}
+
+.drag-bar:active {
+  cursor: grabbing;
+  opacity: 0.6;
+  width: 40px;
+}
+
+.capsule:hover .drag-bar,
+.card:hover .drag-bar {
+  opacity: 0.6;
+}
+
+.capsule-drag-bar {
+  bottom: 3px;
+  width: 24px;
+  height: 3px;
+}
+
+.card-drag-bar {
+  bottom: 3px;
+  width: 36px;
+  height: 4px;
+}
+
 /* ============================================================
    卡片展开态 (360 × 自适应)
    ============================================================ */
@@ -158,7 +204,17 @@ html, body {
   flex-direction: column;
   z-index: 3;
   overflow: hidden;
-  animation: card-enter 0.2s ease-out;
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.card.visible {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
 }
 
 .card:hover {
@@ -169,13 +225,15 @@ html, body {
     inset 0 0 12px rgba(0, 200, 255, 0.05);
 }
 
-/* 头部状态条 */
+/* 头部状态条（可作为拖拽手柄） */
 .card-header {
   display: flex;
   align-items: center;
   padding: 10px 14px;
   gap: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  -webkit-app-region: drag;
+  cursor: grab;
 }
 
 .card-session {
@@ -379,15 +437,6 @@ html, body {
   }
 }
 
-/* 卡片入场 */
-@keyframes card-enter {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
 
 /* 扫描线 */
 @keyframes scanline-sweep {

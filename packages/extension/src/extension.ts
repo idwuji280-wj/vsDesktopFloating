@@ -11,11 +11,10 @@
 import * as vscode from 'vscode';
 import { ClaudePty } from './pty/ClaudePty';
 import { StateMachine, State } from './parser/StateMachine';
-import { Translator } from './translate/Translator';
 import { WsServer } from './comm/WsServer';
 import { WindowManager } from './window/WindowManager';
 import { StatusBar, DndState } from './status/StatusBar';
-import type { PromptMessage, ActionMessage, MatchResult } from '@claude-notify/shared';
+import { uuidv4, type PromptMessage, type ActionMessage, type MatchResult } from '@claude-notify/shared';
 
 // ============================================================
 // 全局状态
@@ -24,13 +23,14 @@ import type { PromptMessage, ActionMessage, MatchResult } from '@claude-notify/s
 let wsServer: WsServer | null = null;
 let windowManager: WindowManager | null = null;
 let statusBar: StatusBar | null = null;
-let translator: Translator | null = null;
 
 /** 当前活跃的 PTY 会话 */
 const activePtys: Map<string, { pty: ClaudePty; stateMachine: StateMachine }> = new Map();
 
 /** 待发送的提示队列（窗口未连接时缓存） */
 const pendingPrompts: PromptMessage[] = [];
+/** 已发送到悬浮窗的活跃请求，key = prompt.id（用于按钮回传时查找 session + input） */
+const activePrompts: Map<string, { prompt: PromptMessage; buttonInputs: Map<string, string> }> = new Map();
 let sessionCounter = 0;
 
 // ============================================================
@@ -41,7 +41,6 @@ export function activate(context: vscode.ExtensionContext): void {
   console.log('[Claude Notify] Extension activating...');
 
   // 初始化各模块
-  translator = new Translator();
   windowManager = new WindowManager();
   statusBar = new StatusBar();
 
@@ -58,6 +57,22 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand('claudeNotify.showOverlay', () => {
       ensureOverlayRunning();
+    }),
+    vscode.commands.registerCommand('claudeNotify.testPrompt', () => {
+      // 直接发送测试 Prompt，不依赖 Claude Code 输出
+      const testMatch: MatchResult = {
+        patternId: 'test',
+        translatedText: '⚠ 将删除文件「auth.ts」，此操作不可撤销！',
+        originalText: 'I will delete auth.ts',
+        buttons: [
+          { label: '确认删除', input: 'y' },
+          { label: '取消', input: 'n' },
+          { label: '查看文件', input: '' },
+        ],
+        urgency: 'danger',
+      };
+      handleMatch(testMatch, 'test-session', '测试会话');
+      vscode.window.showInformationMessage('已发送测试 Prompt，查看桌面右下角');
     }),
     statusBar,
   );
@@ -143,33 +158,44 @@ function handleMatch(
 ): void {
   // 翻译（如果内置模板已经翻译了，就直接用）
   // Translator 提供额外的兜底和占位符处理
+  const promptId = uuidv4();
+  const buttonLabels = match.buttons.map((b) => b.label);
+  const buttonInputs = new Map<string, string>();
+  for (const b of match.buttons) {
+    buttonInputs.set(b.label, b.input);
+  }
+
   const promptMsg: PromptMessage = {
     type: 'prompt',
-    id: uuidv4(),
+    id: promptId,
     sessionId,
     sessionLabel,
     text: match.translatedText,
     originalText: match.originalText,
-    buttons: match.buttons.map((b) => b.label),
+    buttons: buttonLabels,
     urgency: match.urgency,
   };
+
+  // 活跃请求追踪（按钮回传时使用）
+  activePrompts.set(promptId, { prompt: promptMsg, buttonInputs });
 
   // 勿扰模式：仅状态栏提醒
   if (statusBar && statusBar.isDnd()) {
     statusBar.setPendingCount(pendingPrompts.length + 1);
     vscode.window.showInformationMessage(
       `[Claude Notify] ${match.translatedText}`,
-      ...match.buttons.map((b) => b.label),
+      ...buttonLabels,
     ).then((selected) => {
-      if (selected) {
-        const btn = match.buttons.find((b) => b.label === selected);
-        if (btn && btn.input) {
+      if (selected && buttonInputs.has(selected)) {
+        const input = buttonInputs.get(selected)!;
+        if (input) {
           const ptySession = activePtys.get(sessionId);
           if (ptySession) {
-            ptySession.pty.write(btn.input);
+            ptySession.pty.write(input);
           }
         }
       }
+      activePrompts.delete(promptId);
       statusBar?.setPendingCount(Math.max(0, pendingPrompts.length));
     });
     return;
@@ -210,25 +236,29 @@ function sendOrQueue(msg: PromptMessage): void {
 function initWsServer(): void {
   wsServer = new WsServer({
     onAction: (action: ActionMessage) => {
-      // 用户点击按钮 → 找到对应的 PTY 会话 → 写入输入
-      // 从 pending 或最近的消息中查找对应的 sessionId
-      const allPrompts = [...pendingPrompts];
-      const prompt = allPrompts.find((p) => p.id === action.id);
-      if (prompt) {
-        const session = activePtys.get(prompt.sessionId);
+      // 先从活跃请求中查找
+      const active = activePrompts.get(action.id);
+      if (active) {
+        const input = active.buttonInputs.get(action.button) ?? '';
+        const session = activePtys.get(active.prompt.sessionId);
         if (session) {
-          // 找到对应按钮的 input
-          // 这里需要从原始 MatchResult 中查找，简化处理：
-          // 根据按钮文案决定写入什么
-          const input = resolveButtonInput(action.button);
           if (input) {
             session.pty.write(input);
           }
           session.stateMachine.reset();
         }
-        // 从队列中移除
-        const idx = pendingPrompts.indexOf(prompt);
+        activePrompts.delete(action.id);
+      } else {
+        // 回退到待发送队列
+        const idx = pendingPrompts.findIndex((p) => p.id === action.id);
         if (idx >= 0) {
+          const prompt = pendingPrompts[idx];
+          const session = activePtys.get(prompt.sessionId);
+          if (session) {
+            // 队列中的请求没有 buttonInputs，用旧逻辑兜底
+            session.pty.write(resolveButtonInput(action.button));
+            session.stateMachine.reset();
+          }
           pendingPrompts.splice(idx, 1);
         }
       }
@@ -347,13 +377,4 @@ function getWorkspaceName(): string {
   return 'No Workspace';
 }
 
-/**
- * UUID v4 生成
- */
-function uuidv4(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
+

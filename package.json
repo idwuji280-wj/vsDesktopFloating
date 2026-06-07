@@ -20,5 +20,8 @@
     "dev:overlay": "cd packages/overlay && npm run dev",
     "build": "npm run build -w packages/shared && npm run build -w packages/extension",
     "typecheck": "npm run typecheck -w packages/shared && npm run typecheck -w packages/extension"
+  },
+  "dependencies": {
+    "electron": "^28.3.3"
   }
 }

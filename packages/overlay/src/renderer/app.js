@@ -22,12 +22,10 @@ if (!WS_PORT || !WS_TOKEN) {
 const WS_URL = `ws://127.0.0.1:${WS_PORT}`;
 const HEARTBEAT_INTERVAL = 5000;
 const RECONNECT_DELAY = 2000;
-const COLLAPSE_DELAY = 800; // 鼠标移出后延迟收回
 
 // ---- 全局状态 ----
 let ws = null;
 let heartbeatTimer = null;
-let collapseTimer = null;
 let currentPrompt = null;   // 当前显示的 PromptMessage
 let isExpanded = false;     // 是否处于卡片展开态
 let isDetailOpen = false;   // 详情是否展开
@@ -230,52 +228,74 @@ function collapseAndHide() {
     window.claudeNotify.collapseCapsule();
     isExpanded = false;
   }
-  // 淡出胶囊
-  capsule.style.animation = 'fade-out 0.2s ease-out forwards';
-  capsule.addEventListener('animationend', () => {
-    capsule.style.animation = '';
-    capsule.style.display = 'none';
-  }, { once: true });
   card.classList.add('hidden');
+  // 淡出胶囊
+  capsule.style.transition = 'opacity 0.3s ease-out, transform 0.3s ease-out';
+  capsule.style.opacity = '0';
+  capsule.style.transform = 'translateY(10px)';
+  setTimeout(() => {
+    capsule.style.transition = '';
+    capsule.style.opacity = '1';
+    capsule.style.transform = '';
+    capsule.style.display = 'none';
+  }, 350);
   currentPrompt = null;
+}
+
+// ---- 拖拽 vs 点击判定 ----
+// 在 -webkit-app-region: drag 区域，click 事件不会触发。
+// 用 mousedown + mouseup 的位移来判断：移动 < 阈值 = 点击，否则 = 拖拽。
+const DRAG_THRESHOLD = 5;
+
+function makeClickable(el, onClick) {
+  let startX = 0, startY = 0;
+  el.addEventListener('mousedown', (e) => {
+    startX = e.screenX;
+    startY = e.screenY;
+  });
+  el.addEventListener('mouseup', (e) => {
+    const dx = Math.abs(e.screenX - startX);
+    const dy = Math.abs(e.screenY - startY);
+    if (dx < DRAG_THRESHOLD && dy < DRAG_THRESHOLD) {
+      onClick(e);
+    }
+  });
 }
 
 // ---- 交互事件 ----
 function bindEvents() {
-  // 胶囊 hover → 展开卡片
-  capsule.addEventListener('mouseenter', () => {
+  // 胶囊 → 拖拽窗口 / 点击展开卡片
+  makeClickable(capsule, (e) => {
+    // 忽略关闭按钮的点击
+    if (e.target === capsuleClose) return;
     if (isExpanded) return;
-    if (collapseTimer) {
-      clearTimeout(collapseTimer);
-      collapseTimer = null;
-    }
     expandCard();
   });
 
-  // 卡片移出 → 延迟收回
-  card.addEventListener('mouseleave', () => {
-    if (!isExpanded) return;
-    scheduleCollapse();
+  // 卡片头部 → 拖拽窗口
+  // （-webkit-app-region: drag 已在 CSS 中设置，原生拖拽即可）
+
+  // 卡片关闭按钮
+  cardClose.addEventListener('click', (e) => {
+    e.stopPropagation();
+    collapseCard();
   });
 
-  // 卡片移入 → 取消收回
-  card.addEventListener('mouseenter', () => {
-    if (collapseTimer) {
-      clearTimeout(collapseTimer);
-      collapseTimer = null;
-    }
-  });
-
-  // 胶囊关闭按钮
+  // 胶囊关闭按钮 → 隐藏
   capsuleClose.addEventListener('click', (e) => {
     e.stopPropagation();
     collapseAndHide();
   });
 
-  // 卡片关闭按钮
-  cardClose.addEventListener('click', (e) => {
-    e.stopPropagation();
-    collapseAndHide();
+  // 卡片背景点击 → 收回
+  card.addEventListener('click', (e) => {
+    // 点击按钮区不收回
+    if (e.target.closest('.btn-ghost')) return;
+    // 点击详情区不收回
+    if (e.target.closest('.card-detail')) return;
+    // 点击头部不收回
+    if (e.target.closest('.card-header')) return;
+    collapseCard();
   });
 
   // 详情按钮特殊处理：展开详情而非发送 action
@@ -295,7 +315,6 @@ function bindEvents() {
 
 function expandCard() {
   if (isExpanded || !currentPrompt) return;
-
   isExpanded = true;
 
   // 计算需要的高度
@@ -304,32 +323,42 @@ function expandCard() {
   const headerHeight = 36;
   const footerHeight = 30;
   let totalHeight = textHeight + btnHeight + headerHeight + footerHeight + 40;
+  if (isDetailOpen) totalHeight += 100;
 
-  if (isDetailOpen) {
-    totalHeight += 100;
-  }
-
-  // 通知主进程展开
+  // 通知主进程展开（无动画，CSS 来动画）
   window.claudeNotify.expandCard(totalHeight);
 
-  // 显示卡片
+  // 显示卡片，CSS transition 负责平滑过渡
   card.classList.remove('hidden');
-  capsule.style.opacity = '0';
-}
-
-function scheduleCollapse() {
-  collapseTimer = setTimeout(() => {
-    collapseCard();
-  }, COLLAPSE_DELAY);
+  // 短暂延迟后添加 visible 类触发 CSS 过渡
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      card.classList.add('visible');
+    });
+  });
 }
 
 function collapseCard() {
   if (!isExpanded) return;
-
   isExpanded = false;
-  window.claudeNotify.collapseCapsule();
-  card.classList.add('hidden');
-  capsule.style.opacity = '1';
+
+  // CSS 先播放淡出
+  card.classList.remove('visible');
+
+  // CSS 过渡结束后隐藏并通知主进程收回
+  const onTransitionEnd = () => {
+    card.removeEventListener('transitionend', onTransitionEnd);
+    card.classList.add('hidden');
+    window.claudeNotify.collapseCapsule();
+  };
+  card.addEventListener('transitionend', onTransitionEnd);
+  // 兜底：如果 transitionend 没触发
+  setTimeout(() => {
+    if (!isExpanded && !card.classList.contains('hidden')) {
+      card.classList.add('hidden');
+      window.claudeNotify.collapseCapsule();
+    }
+  }, 400);
 }
 
 function toggleDetail() {

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Notify</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ===== 胶囊收起态 ===== -->
+  <div id="capsule" class="capsule">
+    <div class="capsule-inner">
+      <span id="capsule-dot" class="status-dot normal"></span>
+      <span id="capsule-label" class="capsule-label">等待中</span>
+    </div>
+    <button id="capsule-close" class="capsule-close" title="关闭">✕</button>
+    <div class="drag-bar capsule-drag-bar"></div>
+  </div>
+
+  <!-- ===== 卡片展开态 ===== -->
+  <div id="card" class="card hidden">
+    <!-- 顶部状态条 -->
+    <div class="card-header">
+      <span id="card-dot" class="status-dot normal"></span>
+      <span id="card-session" class="card-session">Claude #1</span>
+      <button id="card-close" class="card-close" title="关闭">✕</button>
+    </div>
+
+    <!-- 主文字区 -->
+    <div id="card-text" class="card-text">
+      是否继续执行？
+    </div>
+
+    <!-- 按钮区 -->
+    <div id="card-buttons" class="card-buttons">
+      <button class="btn-ghost" data-index="0">允许</button>
+      <button class="btn-ghost" data-index="1">拒绝</button>
+      <button class="btn-ghost" data-index="2">详情</button>
+    </div>
+
+    <!-- 详情展开区 -->
+    <div id="card-detail" class="card-detail hidden">
+      <div class="detail-row">
+        <span class="detail-label">原文</span>
+        <span id="detail-original" class="detail-value"></span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">会话</span>
+        <span id="detail-session" class="detail-value"></span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">时间</span>
+        <span id="detail-time" class="detail-value"></span>
+      </div>
+    </div>
+
+    <!-- 底部状态指示 -->
+    <div class="card-footer">
+      <span id="card-status-text" class="card-status-text">● 等待响应中...</span>
+    </div>
+    <div class="drag-bar card-drag-bar"></div>
+  </div>
+
+  <!-- ===== 扫描线覆盖层 ===== -->
+  <div id="scanline" class="scanline"></div>
+
+  <!-- ===== 脉冲光环 ===== -->
+  <div id="pulse-ring" class="pulse-ring"></div>
+
+  <script src="effects.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

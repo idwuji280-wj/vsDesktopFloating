@@ -24,6 +24,8 @@ export class StateMachine {
   private readonly maxBufferLines = 50;
   /** 外部提供的自定义规则 */
   private extraPatterns: PatternRule[] = [];
+  /** 上次匹配到的模式 ID，用于去重（同一条提示可能出现在多行输出中） */
+  private lastMatchedPatternId: string | null = null;
 
   /** 注册额外匹配规则（用户自定义） */
   registerPatterns(patterns: PatternRule[]): void {
@@ -55,15 +57,17 @@ export class StateMachine {
     const match = this.tryMatch(trimmed, allPatterns);
 
     if (match) {
-      const previousState = this.state;
       this.state = match.urgency === 'success'
         ? State.FINISHED
         : State.WAITING_USER;
 
-      // 只在状态变化时返回匹配结果，避免重复通知
-      if (previousState !== this.state) {
-        return match;
+      // 同一模式可能出现在多行输出中（如 "Proceed?" 重复出现），
+      // 用 patternId 去重；不同模式的匹配则允许通过（如先确认后授权）
+      if (match.patternId === this.lastMatchedPatternId) {
+        return null;
       }
+      this.lastMatchedPatternId = match.patternId;
+      return match;
     }
 
     return null;
@@ -105,6 +109,7 @@ export class StateMachine {
   reset(): void {
     this.state = State.IDLE;
     this.lineBuffer = [];
+    this.lastMatchedPatternId = null;
   }
 
   /**

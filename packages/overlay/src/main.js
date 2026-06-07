@@ -107,7 +107,8 @@ function createWindow() {
     skipTaskbar: true,
     resizable: false,
     hasShadow: true,
-    type: 'toolbar', // 避免在 Alt+Tab 中出现
+    // ⚠️ 不设 type，保留透明+置顶效果
+    //    type: 'toolbar' 在 Windows 上会导致透明窗口不可见
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -159,7 +160,7 @@ ipcMain.on('expand-card', (_event, cardHeight) => {
     y: bounds.y - (height - CAPSULE_HEIGHT),     // 向上扩展
     width: CARD_WIDTH,
     height: height,
-  }, true); // true = 动画过渡
+  }); // 无动画，CSS transition 负责视觉过渡
 });
 
 // 收回收起态
@@ -174,13 +175,24 @@ ipcMain.on('collapse-capsule', () => {
     y: bounds.y + (bounds.height - CAPSULE_HEIGHT), // 向下收回
     width: CAPSULE_WIDTH,
     height: CAPSULE_HEIGHT,
-  }, true);
+  }); // 无动画，CSS 处理
 });
 
 // 关闭窗口
 ipcMain.on('close-window', () => {
   if (mainWindow) {
     mainWindow.close();
+  }
+});
+
+// 拖拽移动窗口
+ipcMain.on('move-window', (_event, dx, dy) => {
+  if (!mainWindow) return;
+  const [x, y] = mainWindow.getPosition();
+  mainWindow.setPosition(x + dx, y + dy);
+  // 胶囊态保存新位置
+  if (!isCardExpanded && POSITION_FILE) {
+    savePosition(x + dx, y + dy);
   }
 });
 

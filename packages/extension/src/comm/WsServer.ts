@@ -11,7 +11,7 @@
 
 import * as http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
-import type { PromptMessage, ActionMessage, ServerMessage } from '@claude-notify/shared';
+import { uuidv4, type PromptMessage, type ActionMessage, type ServerMessage } from '@claude-notify/shared';
 
 export interface WsServerCallbacks {
   /** 用户点击了按钮，需要写入 PTY */
@@ -201,13 +201,4 @@ export class WsServer {
   }
 }
 
-/**
- * 简易 UUID v4 生成（避免额外依赖）
- */
-function uuidv4(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
+

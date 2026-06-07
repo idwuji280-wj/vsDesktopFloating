@@ -2,9 +2,10 @@
   "name": "@claude-notify/shared",
   "version": "0.1.0",
   "private": true,
-  "main": "src/protocol.ts",
-  "types": "src/protocol.ts",
+  "main": "out/protocol.js",
+  "types": "out/protocol.d.ts",
   "scripts": {
+    "build": "tsc",
     "typecheck": "tsc --noEmit"
   }
 }

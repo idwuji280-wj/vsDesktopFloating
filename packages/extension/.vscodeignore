@@ -3,5 +3,8 @@
 src/**
 tsconfig.json
 node_modules/**
+!node_modules/@claude-notify/**
+!node_modules/@claude-notify/shared/**
+overlay/node_modules/**
 .gitignore
 **/*.map

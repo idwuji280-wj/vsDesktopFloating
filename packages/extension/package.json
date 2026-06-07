@@ -1,5 +1,5 @@
 {
-  "name": "@claude-notify/extension",
+  "name": "claude-notify",
   "version": "0.1.0",
   "private": true,
   "displayName": "Claude Code Notify",
@@ -8,7 +8,7 @@
   "engines": {
     "vscode": "^1.85.0"
   },
-  "activationEvents": [],
+  "activationEvents": ["onStartupFinished"],
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
@@ -23,11 +23,15 @@
       {
         "command": "claudeNotify.showOverlay",
         "title": "Claude Notify: 显示悬浮窗"
+      },
+      {
+        "command": "claudeNotify.testPrompt",
+        "title": "Claude Notify: Send Test Prompt"
       }
     ]
   },
   "scripts": {
-    "build": "tsc",
+    "build": "npm run build --workspace=@claude-notify/shared && tsc",
     "typecheck": "tsc --noEmit",
     "watch": "tsc -watch"
   },

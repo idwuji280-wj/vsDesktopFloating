@@ -19,8 +19,11 @@ export class WindowManager {
   private onProcessExit: (() => void) | null = null;
 
   constructor() {
-    // overlay 包的位置
-    this.overlayDir = path.resolve(__dirname, '..', '..', '..', 'overlay');
+    // overlay 位置：开发期在 packages/overlay/，安装后在 extension/overlay/
+    // __dirname = out/window/ → .. = out/ → .. = extension/
+    const devOverlay = path.resolve(__dirname, '..', '..', '..', 'overlay');
+    const bundledOverlay = path.resolve(__dirname, '..', '..', 'overlay');
+    this.overlayDir = fs.existsSync(bundledOverlay) ? bundledOverlay : devOverlay;
   }
 
   /**
@@ -73,10 +76,16 @@ export class WindowManager {
 
   /** 获取 Electron 可执行文件路径 */
   private getElectronPath(): string {
-    // 开发期：使用 node_modules 中的 electron
+    // 开发期：优先用根 node_modules 中的 electron（npm workspaces hoisted）
+    // __dirname = packages/extension/out/window/ → 4层到根
+    const rootElectron = path.resolve(__dirname, '..', '..', '..', '..', 'node_modules', 'electron', 'dist', 'electron.exe');
+    if (fs.existsSync(rootElectron)) {
+      return rootElectron;
+    }
+
+    // 次选：overlay 本地 node_modules
     const devPath = path.join(this.overlayDir, 'node_modules', '.bin', 'electron');
     const devPathWin = devPath + '.cmd';
-
     if (process.platform === 'win32' && fs.existsSync(devPathWin)) {
       return devPathWin;
     }
@@ -84,7 +93,7 @@ export class WindowManager {
       return devPath;
     }
 
-    // 全局安装的 electron
+    // 兜底：全局安装
     return 'electron';
   }
 
@@ -100,10 +109,15 @@ export class WindowManager {
     ];
 
     // 开发环境：直接指向源码；生产环境指向打包后的 main.js
+    // ⚠️ 必须删除 ELECTRON_RUN_AS_NODE，否则 Electron 以纯 Node.js 模式运行
+    //    VS Code 扩展宿主设置了此变量，子进程会继承
+    const spawnEnv = { ...process.env };
+    delete spawnEnv.ELECTRON_RUN_AS_NODE;
+
     this.process = spawn(electronPath, args, {
       cwd: this.overlayDir,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env },
+      env: spawnEnv,
     });
 
     this.process.stdout?.on('data', (data: Buffer) => {
