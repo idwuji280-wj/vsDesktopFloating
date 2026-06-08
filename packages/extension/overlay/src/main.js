@@ -182,24 +182,6 @@ ipcMain.on('collapse-capsule', () => {
   }); // 无动画，CSS 处理
 });
 
-// 关闭窗口
-ipcMain.on('close-window', () => {
-  if (mainWindow) {
-    mainWindow.close();
-  }
-});
-
-// 拖拽移动窗口
-ipcMain.on('move-window', (_event, dx, dy) => {
-  if (!mainWindow) return;
-  const [x, y] = mainWindow.getPosition();
-  mainWindow.setPosition(x + dx, y + dy);
-  // 胶囊态保存新位置
-  if (!isCardExpanded && !isDotMode) {
-    savePosition(x + dx, y + dy);
-  }
-});
-
 // 缩为呼吸圆点（20×20），保持视觉中心
 ipcMain.on('shrink-to-dot', () => {
   if (!mainWindow || isDotMode) return;
@@ -231,6 +213,24 @@ ipcMain.on('expand-to-capsule', () => {
     height: CAPSULE_HEIGHT,
   });
   savePosition(newX, newY);
+});
+
+// 关闭窗口
+ipcMain.on('close-window', () => {
+  if (mainWindow) {
+    mainWindow.close();
+  }
+});
+
+// 拖拽移动窗口
+ipcMain.on('move-window', (_event, dx, dy) => {
+  if (!mainWindow) return;
+  const [x, y] = mainWindow.getPosition();
+  mainWindow.setPosition(x + dx, y + dy);
+  // 胶囊态保存新位置
+  if (!isCardExpanded && POSITION_FILE) {
+    savePosition(x + dx, y + dy);
+  }
 });
 
 // ---- 应用生命周期 ----
