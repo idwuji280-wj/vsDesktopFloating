@@ -58,9 +58,15 @@ html, body {
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid var(--border-dim);
   border-radius: var(--radius);
-  cursor: pointer;
+  cursor: grab;
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
   z-index: 2;
+  /* 允许拖拽窗口（Electron frameless window） */
+  -webkit-app-region: drag;
+}
+
+.capsule:active {
+  cursor: grabbing;
 }
 
 .capsule:hover {
@@ -73,6 +79,8 @@ html, body {
   align-items: center;
   gap: 6px;
   padding: 0 12px;
+  /* 内部元素不允许拖拽，保持可点击 */
+  -webkit-app-region: no-drag;
 }
 
 /* 状态圆点 */
@@ -217,13 +225,15 @@ html, body {
     inset 0 0 12px rgba(0, 200, 255, 0.05);
 }
 
-/* 头部状态条 */
+/* 头部状态条（可作为拖拽手柄） */
 .card-header {
   display: flex;
   align-items: center;
   padding: 10px 14px;
   gap: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  -webkit-app-region: drag;
+  cursor: grab;
 }
 
 .card-session {
@@ -415,7 +425,7 @@ html, body {
    动画关键帧
    ============================================================ */
 
-/* 状态圆点呼吸 */
+/* 状态圆点呼吸（紧急/正常态 — 较快） */
 @keyframes breathe-dot {
   0%, 100% {
     opacity: 1;
@@ -424,6 +434,18 @@ html, body {
   50% {
     opacity: 0.5;
     transform: scale(1.3);
+  }
+}
+
+/* 待机圆点呼吸（闲状态 — 缓慢柔和） */
+@keyframes breathe-dot-idle {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.15);
   }
 }
 
@@ -510,6 +532,59 @@ html, body {
 .capsule.success:hover {
   border-color: var(--success);
   box-shadow: 0 0 14px rgba(0, 255, 136, 0.5);
+}
+
+/* ---- 待机胶囊态 (80×32) — 柔和蓝色常驻 ---- */
+.capsule.idle-mode {
+  border-color: rgba(100, 160, 220, 0.55);
+  box-shadow: 0 0 10px rgba(80, 140, 210, 0.25),
+              0 0 20px rgba(80, 140, 210, 0.1);
+}
+
+.capsule.idle-mode:hover {
+  border-color: rgba(130, 200, 255, 0.8);
+  box-shadow: 0 0 16px rgba(100, 180, 255, 0.4),
+              0 0 30px rgba(100, 180, 255, 0.15),
+              inset 0 0 10px rgba(100, 180, 255, 0.08);
+}
+
+/* ---- 呼吸圆点态 (20×20) — 仅显示脉冲圆点，背景全透明 ---- */
+.capsule.dot-mode {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  border-radius: 50%;
+  cursor: default;
+  /* 允许鼠标穿透检测 hover，但不干扰拖拽 */
+  -webkit-app-region: no-drag;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.capsule.dot-mode .capsule-inner {
+  justify-content: center;
+}
+
+.capsule.dot-mode .status-dot {
+  width: 10px;
+  height: 10px;
+}
+
+.capsule.dot-mode .capsule-label,
+.capsule.dot-mode .capsule-close {
+  display: none;
+}
+
+/* dot 模式下隐藏扫描线和脉冲光环 */
+.capsule.dot-mode ~ .scanline::after,
+.capsule.dot-mode ~ .pulse-ring {
+  display: none;
+}
+
+/* ---- 待机圆点颜色（柔和蓝，慢速呼吸） ---- */
+.status-dot.idle {
+  background: #4488cc;
+  box-shadow: 0 0 8px rgba(68, 136, 204, 0.7), 0 0 18px rgba(68, 136, 204, 0.3);
+  animation: breathe-dot-idle 3s ease-in-out infinite;
 }
 
 /* ---- 过渡 ---- */

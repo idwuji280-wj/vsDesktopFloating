@@ -4,7 +4,9 @@
  * 启动 WebSocket 服务端 + Electron 悬浮窗，自动发送测试 Prompt。
  * 用于脱离 VS Code 扩展独立开发和调试悬浮窗 UI。
  *
- * 用法：node dev-server.js
+ * 用法：
+ *   node dev-server.js          自动发送测试 Prompt
+ *   node dev-server.js --no-prompt  不发送 Prompt，观察 idle → dot 循环
  */
 
 const http = require('http');
@@ -12,6 +14,9 @@ const { WebSocketServer } = require('ws');
 const { spawn } = require('child_process');
 const path = require('path');
 const crypto = require('crypto');
+
+// ---- 解析命令行参数 ----
+const noPrompt = process.argv.includes('--no-prompt');
 
 // ---- 生成随机 Token ----
 const TOKEN = crypto.randomUUID();
@@ -48,7 +53,11 @@ wss.on('connection', (ws) => {
           }, 5000);
 
           // 等一小会儿让 overlay 准备好，然后发送测试 Prompt
-          setTimeout(() => sendTestPrompt(ws), 500);
+          if (!noPrompt) {
+            setTimeout(() => sendTestPrompt(ws), 500);
+          } else {
+            console.log('[Dev Server] --no-prompt mode: idle → dot cycle only');
+          }
         } else {
           console.log('[Dev Server] Auth failed');
           ws.close(4003, 'Unauthorized');
@@ -145,10 +154,10 @@ httpServer.listen(0, '127.0.0.1', () => {
     process.exit(1);
   });
 
-  // 超时保护：30s 后自动退出
+  // 超时保护：120s 后自动退出
   setTimeout(() => {
-    console.log('[Dev Server] Timeout — no connection in 30s');
+    console.log('[Dev Server] Timeout — shutting down after 120s');
     child.kill();
     process.exit(1);
-  }, 30000);
+  }, 120000);
 });

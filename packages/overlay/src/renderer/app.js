@@ -32,9 +32,18 @@ let isDetailOpen = false;   // 详情是否展开
 let reconnectAttempts = 0;
 const MAX_RECONNECTS = 10;
 
+// ---- Idle 模式状态 ----
+let idleTimer = null;           // 闲置 10s 后缩为圆点
+let dotHoverTimer = null;       // hover 圆点 250ms 后展开
+let mode = 'connecting';        // 'connecting' | 'idle' | 'dot' | 'active' | 'card'
+const IDLE_TIMEOUT = 10000;     // 10 秒无人交互 → 缩为圆点
+const DOT_HOVER_DELAY = 250;    // hover 圆点去抖延迟
+
 // ---- DOM 引用 ----
 const capsule = document.getElementById('capsule');
 const card = document.getElementById('card');
+const capsuleDot = document.getElementById('capsule-dot');
+const cardDot = document.getElementById('card-dot');
 const capsuleLabel = document.getElementById('capsule-label');
 const cardSession = document.getElementById('card-session');
 const cardText = document.getElementById('card-text');
@@ -50,9 +59,9 @@ const cardClose = document.getElementById('card-close');
 function init() {
   connectWs();
   bindEvents();
-  // 初始状态：隐藏卡片，显示胶囊（等待第一条消息）
+  // 初始状态：隐藏卡片和胶囊，等 auth_ok 后进入 idle
   card.classList.add('hidden');
-  capsule.style.display = 'flex';
+  capsule.style.display = 'none';
 }
 
 // ---- WebSocket ----
@@ -122,6 +131,7 @@ function handleMessage(msg) {
     case 'auth_ok':
       console.log('[Overlay] Authenticated');
       startHeartbeat();
+      transitionToIdle();
       break;
 
     case 'heartbeat_ack':
@@ -143,6 +153,21 @@ function handleMessage(msg) {
 }
 
 function handlePrompt(msg) {
+  // 取消闲置定时器
+  clearTimeout(idleTimer);
+  clearTimeout(dotHoverTimer);
+  mode = 'active';
+
+  // 退出 dot / idle 模式，恢复胶囊尺寸
+  if (capsule.classList.contains('dot-mode')) {
+    capsule.classList.remove('dot-mode');
+    window.claudeNotify.expandToCapsule();
+  }
+  capsule.classList.remove('idle-mode', 'danger', 'success');
+  capsule.style.display = 'flex';
+  capsule.style.opacity = '1';
+  capsule.style.transform = '';
+
   currentPrompt = msg;
 
   // 更新胶囊
@@ -176,7 +201,6 @@ function handlePrompt(msg) {
 
   // 确保胶囊可见，卡片隐藏
   card.classList.add('hidden');
-  capsule.style.display = 'flex';
   isExpanded = false;
 }
 
@@ -196,6 +220,12 @@ function renderButtons(buttons) {
 }
 
 function showDisconnected() {
+  clearTimeout(idleTimer);
+  clearTimeout(dotHoverTimer);
+  mode = 'connecting';
+  capsule.classList.remove('idle-mode', 'dot-mode', 'danger', 'success');
+  capsule.style.display = 'flex';
+  capsule.style.opacity = '1';
   capsuleLabel.textContent = '已断开';
   cardText.textContent = '与 VS Code 的连接已断开';
   cardButtons.innerHTML = '';
@@ -229,17 +259,9 @@ function collapseAndHide() {
     isExpanded = false;
   }
   card.classList.add('hidden');
-  // 淡出胶囊
-  capsule.style.transition = 'opacity 0.3s ease-out, transform 0.3s ease-out';
-  capsule.style.opacity = '0';
-  capsule.style.transform = 'translateY(10px)';
-  setTimeout(() => {
-    capsule.style.transition = '';
-    capsule.style.opacity = '1';
-    capsule.style.transform = '';
-    capsule.style.display = 'none';
-  }, 350);
   currentPrompt = null;
+  // 回到 idle 态（而非隐藏）
+  transitionToIdle();
 }
 
 // ---- 拖拽 vs 点击判定 ----
@@ -260,6 +282,66 @@ function makeClickable(el, onClick) {
       onClick(e);
     }
   });
+}
+
+// ---- Idle 状态机 ----
+function transitionToIdle(from) {
+  clearTimeout(idleTimer);
+  clearTimeout(dotHoverTimer);
+  mode = 'idle';
+
+  // 从 dot 恢复胶囊尺寸
+  if (from === 'dot') {
+    capsule.classList.remove('dot-mode');
+    window.claudeNotify.expandToCapsule();
+  }
+
+  // 清理 active 状态
+  capsule.classList.remove('danger', 'success', 'dot-mode');
+  capsule.classList.add('idle-mode');
+  card.classList.add('hidden');
+
+  capsuleDot.className = 'status-dot idle';
+  if (cardDot) cardDot.className = 'status-dot idle';
+  capsuleLabel.textContent = '就绪';
+  capsuleLabel.style.color = '';  // 恢复默认颜色
+
+  capsule.style.display = 'flex';
+  capsule.style.opacity = '1';
+  capsule.style.transform = '';
+  capsule.style.transition = '';
+  capsule.style.background = '';
+  capsule.style.border = '';
+
+  currentPrompt = null;
+  isExpanded = false;
+
+  // 10 秒后缩为圆点
+  idleTimer = setTimeout(transitionToDot, IDLE_TIMEOUT);
+}
+
+function transitionToDot() {
+  if (mode !== 'idle') return;
+  mode = 'dot';
+
+  // CSS 动画：胶囊 → 圆点（透明背景、圆形边框）
+  // 先用 CSS 做视觉过渡，再通知主进程缩窗
+  capsule.classList.remove('idle-mode');
+  capsule.classList.add('dot-mode');
+
+  // 延迟等 CSS 过渡完成后缩窗
+  setTimeout(() => {
+    if (mode === 'dot') {
+      window.claudeNotify.shrinkToDot();
+    }
+  }, 50);
+}
+
+function resetIdleTimer() {
+  clearTimeout(idleTimer);
+  if (mode === 'idle') {
+    idleTimer = setTimeout(transitionToDot, IDLE_TIMEOUT);
+  }
 }
 
 // ---- 交互事件 ----
@@ -310,6 +392,21 @@ function bindEvents() {
       createRipple(e, btn);
       toggleDetail();
     }
+  });
+
+  // dot 模式：hover 250ms 后展开为 idle 胶囊
+  capsule.addEventListener('mouseenter', () => {
+    if (mode === 'dot') {
+      dotHoverTimer = setTimeout(() => {
+        if (mode === 'dot') transitionToIdle('dot');
+      }, DOT_HOVER_DELAY);
+    } else if (mode === 'idle') {
+      resetIdleTimer();
+    }
+  });
+
+  capsule.addEventListener('mouseleave', () => {
+    clearTimeout(dotHoverTimer);
   });
 }
 

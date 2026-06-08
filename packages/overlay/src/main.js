@@ -68,10 +68,14 @@ if (!wsPort || !wsToken) {
 // ---- 全局状态 ----
 let mainWindow = null;
 let isCardExpanded = false;
+let isDotMode = false;
 
 // 胶囊态尺寸
 const CAPSULE_WIDTH = 80;
 const CAPSULE_HEIGHT = 32;
+
+// 圆点态尺寸
+const DOT_SIZE = 20;
 
 // 卡片态尺寸
 const CARD_WIDTH = 360;
@@ -129,13 +133,12 @@ function createWindow() {
   // 防止后台 throttle（保持动画流畅）
   mainWindow.webContents.setBackgroundThrottling(false);
 
-  // 拖拽结束时保存位置
+  // 拖拽结束时保存位置（dot 模式不保存）
   mainWindow.on('moved', () => {
-    if (!isCardExpanded && mainWindow) {
+    if (!isCardExpanded && !isDotMode && mainWindow) {
       const bounds = mainWindow.getBounds();
       savePosition(bounds.x, bounds.y);
     }
-    // 卡片态不保存位置，收回去胶囊态时才保存
   });
 
   // 窗口关闭时清理
@@ -151,6 +154,7 @@ ipcMain.on('expand-card', (_event, cardHeight) => {
   if (!mainWindow || isCardExpanded) return;
 
   isCardExpanded = true;
+  isDotMode = false;  // 退出 dot 模式
   const bounds = mainWindow.getBounds();
   const height = Math.max(CARD_MIN_HEIGHT, Math.min(CARD_MAX_HEIGHT, cardHeight || CARD_MIN_HEIGHT));
 
@@ -176,6 +180,39 @@ ipcMain.on('collapse-capsule', () => {
     width: CAPSULE_WIDTH,
     height: CAPSULE_HEIGHT,
   }); // 无动画，CSS 处理
+});
+
+// 缩为呼吸圆点（20×20），保持视觉中心
+ipcMain.on('shrink-to-dot', () => {
+  if (!mainWindow || isDotMode) return;
+  isDotMode = true;
+  const bounds = mainWindow.getBounds();
+  const cx = bounds.x + bounds.width / 2;
+  const cy = bounds.y + bounds.height / 2;
+  mainWindow.setBounds({
+    x: Math.round(cx - DOT_SIZE / 2),
+    y: Math.round(cy - DOT_SIZE / 2),
+    width: DOT_SIZE,
+    height: DOT_SIZE,
+  });
+});
+
+// 从圆点恢复为胶囊（80×32），保持视觉中心
+ipcMain.on('expand-to-capsule', () => {
+  if (!mainWindow || !isDotMode) return;
+  isDotMode = false;
+  const bounds = mainWindow.getBounds();
+  const cx = bounds.x + bounds.width / 2;
+  const cy = bounds.y + bounds.height / 2;
+  const newX = Math.round(cx - CAPSULE_WIDTH / 2);
+  const newY = Math.round(cy - CAPSULE_HEIGHT / 2);
+  mainWindow.setBounds({
+    x: newX,
+    y: newY,
+    width: CAPSULE_WIDTH,
+    height: CAPSULE_HEIGHT,
+  });
+  savePosition(newX, newY);
 });
 
 // 关闭窗口

@@ -21,4 +21,10 @@ contextBridge.exposeInMainWorld('claudeNotify', {
 
   /** 移动窗口（拖拽横条） */
   moveWindow: (dx, dy) => ipcRenderer.send('move-window', dx, dy),
+
+  /** 缩为呼吸圆点（20×20） */
+  shrinkToDot: () => ipcRenderer.send('shrink-to-dot'),
+
+  /** 从圆点恢复为胶囊（80×32） */
+  expandToCapsule: () => ipcRenderer.send('expand-to-capsule'),
 });
